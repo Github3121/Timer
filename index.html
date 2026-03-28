@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dhaka Digital Super Clock</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #050505;
+            --accent-color: #00ff88;
+            --glass: rgba(255, 255, 255, 0.03);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Animated Background */
+        #canvas-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+            filter: blur(80px);
+        }
+
+        .clock-container {
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 2rem;
+            padding: 3rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            position: relative;
+            transition: transform 0.3s ease;
+        }
+
+        .clock-container:hover {
+            transform: scale(1.02);
+        }
+
+        .time-display {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 6rem;
+            font-weight: 700;
+            letter-spacing: -2px;
+            display: flex;
+            gap: 0.5rem;
+            line-height: 1;
+            margin-bottom: 1rem;
+        }
+
+        .digit-group {
+            position: relative;
+            display: inline-block;
+            min-width: 1.2ch;
+        }
+
+        .separator {
+            animation: pulse 1s infinite;
+            color: var(--accent-color);
+            opacity: 0.8;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(0.95); }
+        }
+
+        .label {
+            text-transform: uppercase;
+            letter-spacing: 0.3em;
+            font-size: 0.75rem;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 1rem;
+        }
+
+        .dhaka-tag {
+            background: rgba(0, 255, 136, 0.1);
+            color: var(--accent-color);
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+        }
+
+        .date-display {
+            font-size: 1.25rem;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 0.5rem;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 640px) {
+            .time-display { font-size: 3.5rem; }
+            .clock-container { padding: 2rem; width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas-bg"></canvas>
+
+    <div class="clock-container">
+        <div class="dhaka-tag">DHAKA • GMT+6</div>
+        
+        <div class="time-display" id="time">
+            <span class="digit-group" id="hh">00</span>
+            <span class="separator">:</span>
+            <span class="digit-group" id="mm">00</span>
+            <span class="separator">:</span>
+            <span class="digit-group" id="ss" style="color: #00ff88;">00</span>
+        </div>
+
+        <div class="date-display" id="date">-- --- ----</div>
+        <div class="label">Precision Timekeeping</div>
+    </div>
+
+    <script>
+        // --- Background Animation Logic ---
+        const canvas = document.getElementById('canvas-bg');
+        const ctx = canvas.getContext('2d');
+        let width, height, particles = [];
+
+        function initCanvas() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            particles = [];
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    radius: Math.random() * 200 + 150,
+                    color: i % 2 === 0 ? '#00ff88' : '#0066ff'
+                });
+            }
+        }
+
+        function drawBackground() {
+            ctx.clearRect(0, 0, width, height);
+            ctx.globalCompositeOperation = 'screen';
+            
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+
+                if (p.x < 0 || p.x > width) p.vx *= -1;
+                if (p.y < 0 || p.y > height) p.vy *= -1;
+
+                const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius);
+                grad.addColorStop(0, p.color);
+                grad.addColorStop(1, 'transparent');
+                
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            requestAnimationFrame(drawBackground);
+        }
+
+        // --- Clock Logic ---
+        function updateClock() {
+            // Get UTC time and adjust to Dhaka (+6)
+            const now = new Date();
+            const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+            const dhakaTime = new Date(utc + (3600000 * 6));
+
+            const h = String(dhakaTime.getHours()).padStart(2, '0');
+            const m = String(dhakaTime.getMinutes()).padStart(2, '0');
+            const s = String(dhakaTime.getSeconds()).padStart(2, '0');
+
+            // Animated update (only if changed)
+            updateDigit('hh', h);
+            updateDigit('mm', m);
+            updateDigit('ss', s);
+
+            // Update Date
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('date').textContent = dhakaTime.toLocaleDateString('en-US', options);
+        }
+
+        function updateDigit(id, value) {
+            const el = document.getElementById(id);
+            if (el.textContent !== value) {
+                el.textContent = value;
+                // Add a small scale animation for the second pulse
+                if (id === 'ss') {
+                    el.style.transform = 'scale(1.1)';
+                    setTimeout(() => el.style.transform = 'scale(1)', 100);
+                }
+            }
+        }
+
+        // Start everything
+        window.addEventListener('resize', initCanvas);
+        window.onload = () => {
+            initCanvas();
+            drawBackground();
+            setInterval(updateClock, 1000);
+            updateClock();
+        };
+    </script>
+</body>
+</html>
